@@ -16,3 +16,4 @@ env/
 *.pbix.tmps
 !adf/**/*.json
 !dashboard/powerbi/*.json
+data/
