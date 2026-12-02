@@ -1,19 +1,20 @@
 # Azure Data Engineering Project: World Bank Lakehouse
 
-End-to-End Data Engineering pipeline built using **Azure** and **Databricks**, following modern cloud architecture principles (**Medallion Architecture**) and rigorous cost optimization strategies (*FinOps*).
+End-to-End Data Engineering pipeline built using **Azure** and **Databricks**, following modern cloud architecture principles (**Medallion Architecture**) and rigorous cost optimization strategies (*FinOps*), paired with an executive **Power BI** analytical layer.
 
 ---
 
 ## 🏗️ 1. Architecture & Core Components
 
-This project simulates a corporate analytical ingestion and processing platform utilizing the public **World Bank API (v2)**.
+This project simulates a corporate analytical ingestion, processing, and serving platform utilizing the public **World Bank API (v2)** (`1960–2025`, `217 economies`).
 
 * **Orchestration:** Azure Data Factory (ADF) V2 (metadata-driven dynamic pagination flows).
 * **Storage (Data Lake):** Azure Data Lake Storage (ADLS) Gen2 (`Standard / LRS`) with *Hierarchical Namespace* enabled, organized into `bronze`, `silver`, and `gold` containers.
 * **Processing & Transformation:** Databricks (Serverless Compute / Unity Catalog) running PySpark and Delta Lake.
-* **Security & Governance:** Passwordless authentication between ADF and ADLS Gen2 via **System-Assigned Managed Identity** (RBAC `Storage Blob Data Contributor`), and secret-free notebook execution via environment variables / Databricks Widgets.
+* **Analytics & BI:** Power BI Desktop consuming curated Gold Parquet datasets with a custom dark theme (`Theme.json`).
+* **Security & Governance:** Passwordless authentication between ADF and ADLS Gen2 via **System-Assigned Managed Identity** (RBAC `Storage Blob Data Contributor`), and secret-free notebook execution via environment variables and Databricks Widgets (`os.getenv` + `dbutils.widgets`).
 
-> *[Placeholder: Architecture Diagram (`assets/architecture-diagram.png`)]*
+<!-- ![Architecture Diagram](assets/architecture-diagram.png) -->
 
 ---
 
@@ -21,11 +22,12 @@ This project simulates a corporate analytical ingestion and processing platform 
 
 ### 📥 Bronze Layer (Raw)
 Fidelity storage for raw JSON payloads collected directly from the REST API, applying distinct storage patterns based on data volatility to prevent the *Small Files Problem*:
-1. **Fact / Time-Series Data (`population`):** Organized under **Hive-style partitioning** (`bronze/world-bank/.../year=YYYY/month=MM/day=DD/`) to enable query *Partition Pruning*.
+1. **Fact / Time-Series Data (`population` — `SP.POP.TOTL`):** Organized under **Hive-style partitioning** (`bronze/world-bank/.../year=YYYY/month=MM/day=DD/`) to enable query *Partition Pruning*.
 2. **Dimension Data (`countries`):** Organized under a **Landing Folder** pattern (`bronze/world-bank/.../YYYY-MM-DD/page_N.json`), delegating file consolidation and schema parsing to Spark.
 
 ### 🧹 Silver Layer (Refined)
 * Multi-file JSON/NDJSON ingestion, struct flattening, strong typing, and null filtering.
+* Explicit deduplication (`.dropDuplicates(["country_code", "year"])`) to guarantee pipeline idempotency.
 * Business rule enforcement: filtering out macro-economic aggregates (`region_name != "Aggregates"`) in the country dimension to prevent *double-counting* in downstream aggregations.
 * Persistence as ACID-compliant **Delta Lake** tables (`silver.worldbank_countries` and `silver.worldbank_population`).
 
@@ -38,7 +40,56 @@ Fidelity storage for raw JSON payloads collected directly from the REST API, app
 
 ## 💡 3. Technical Highlights & Engineering Decisions
 
-* **Dynamic REST API Pagination:** To retrieve the full historical series, upfront ADF *Web Activity* dynamically extracts total pages to drive a parameterized *ForEach* loop.
+* **Dynamic REST API Pagination:** Upfront ADF *Web Activity* (retrieving the full historical series) dynamically extracts total pages to drive a parameterized *ForEach* loop.
 * **Serverless Compatibility:** Bypassing legacy Hadoop cluster properties restricted in Serverless environments by using Azure Blob REST APIs with short-lived, least-privilege SAS tokens injected at runtime.
 * **ANSI Mode Resilience:** Safe PySpark casting preventing pipeline failures on empty coordinate strings.
 * **FinOps by Design:** Centralized provisioning under a single Resource Group using `Standard/LRS` storage and serverless on-demand compute to maintain near-zero cloud spend.
+
+---
+
+## 📈 4. Analytical Layer — Power BI Dashboard (v1)
+
+The Gold layer Parquet output (`population_analytics.parquet`) powers a 4-page interactive Power BI report (`16:9`, `1600 × 900`, custom dark theme `Theme.json`), complemented by auxiliary custom tooltip pages (economy details and data source attribution).
+
+### Report Pages
+1. **Global Population Analytics:** Executive overview featuring *Total Population*, *Global Population Growth Rate*, *Economies Analyzed*, *Largest Region Share*, *Top 10 Economies by Population*, a dynamic *Population Distribution* breakdown (*Field Parameter* switching between `Current Income Group` and `Current Region`), and an Azure Maps choropleth distribution.
+2. **Growth Dynamics and Trends:** Analytical view tracking *Population Added YoY*, *Global Growth Rate*, *Average Economy YoY Growth*, and *Population CAGR (1960–Selected Year)*. Includes a toggleable *Regional Population Trends* chart (absolute population vs. *Population Index 1960 = 100*), a logarithmic scatter plot (*Population Scale vs. Population Growth Rate* with zero and global YoY reference lines), and *Population Added YoY by Current Region*.
+3. **Economy Explorer:** Full-width tabular explorer (`Code`, `Economy`, `Current Region`, `Current Income Group`, `Population`, `Population Change YoY`, `YoY Growth`) with searchable slicers, *Reset Filters*, and a contextual **View Economy** drillthrough button.
+4. **Economy Profile (Drillthrough):** Dedicated country profile filtered by `country_code`, displaying current metadata, KPIs (*Latest Population*, *YoY Growth*, *Population Change YoY*), full `1960–2025` historical trajectory charts, and a *Back* navigation button.
+
+### Analytical Definitions & Methodology
+* **Global YoY Growth vs. Average Economy YoY Growth:** *Global YoY Growth* measures the percentage change in aggregated world population (`(Current Global Pop - Previous Global Pop) / Previous Global Pop`), removing economy, region, and income filters while respecting the selected year. *Average Economy YoY Growth* represents the unweighted arithmetic mean across economies with available data in the reference year, where every economy carries equal weight regardless of population size.
+* **Current Classifications (`Current Region` & `Current Income Group`):** Region and income group attributes originate from the World Bank Country API metadata and reflect **current** classifications applied across the historical series, rather than point-in-time historical classifications.
+* **Derived DAX Metrics:** *Population Index (`1960 = 100`)*, *Population Added YoY* (blank in `1960` due to no prior-year baseline), *Growth Rate Change (`pp`)*, and *Population CAGR (`1960–Selected Year`)* are computed dynamically in DAX.
+
+### Known Data Validation Point
+* **Gold Aggregation vs. World Bank `WLD` Aggregate (2025):** Summing the 217 individual economies in the Gold layer yields `8,192,078,152`, whereas the World Bank's published global aggregate (`WLD`) reports `8,215,424,893` — a difference of approximately `23.35 million` (`~0.28%`).
+* Aggregates are excluded via an inner join between `silver.worldbank_population` and `silver.worldbank_countries` on ISO codes. Further audit is tracked to confirm whether this gap stems exclusively from World Bank aggregate methodology (such as Taiwan's inclusion in `WLD` without an individual API record) or any individual record excluded during key matching.
+
+---
+
+## 📁 5. Repository Structure
+
+```text
+├── adf/                 # Azure Data Factory pipelines, datasets, and linked services (JSON)
+├── assets/              # Architecture diagrams and dashboard screenshots
+├── dashboard/           # Power BI report (.pbix) and custom theme (AzureWorldBankDark_v2.json)
+├── databricks/          # PySpark notebooks (.ipynb) for Bronze -> Silver -> Gold transformations
+└── README.md
+```
+
+---
+
+## 🗺️ 6. Future Improvements (Roadmap)
+
+* **Additional World Bank Indicators:** Expand ingestion to urbanization (`SP.URB.TOTL.IN.ZS`), population density (`EN.POP.DNST`), fertility rate (`SP.DYN.TFRT.IN`), life expectancy (`SP.DYN.LE00.IN`), age dependency ratio (`SP.POP.DPND`), age structure (`0–14`, `15–64`, `65+`), and gender composition.
+* **Historical Income Classification:** Incorporate the World Bank historical income classification dataset to enable point-in-time socioeconomic analysis.
+* **Web Application (Streamlit):** Build an interactive Streamlit web app consuming `population_analytics.parquet` as a lightweight Python-native analytical interface.
+
+---
+
+## 📚 Data Source & Attribution
+
+* **Population Data:** World Development Indicators (`SP.POP.TOTL`), retrieved via World Bank API v2.
+* **Economy Metadata:** World Bank Country API (retrieved November 2026).
+* *Independent portfolio project. Not affiliated with or endorsed by the World Bank.*
