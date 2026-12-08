@@ -62,9 +62,13 @@ The Gold layer Parquet output (`population_analytics.parquet`) powers a 4-page i
 * **Current Classifications (`Current Region` & `Current Income Group`):** Region and income group attributes originate from the World Bank Country API metadata and reflect **current** classifications applied across the historical series, rather than point-in-time historical classifications.
 * **Derived DAX Metrics:** *Population Index (`1960 = 100`)*, *Population Added YoY* (blank in `1960` due to no prior-year baseline), *Growth Rate Change (`pp`)*, and *Population CAGR (`1960–Selected Year`)* are computed dynamically in DAX.
 
-### Known Data Validation Point
-* **Gold Aggregation vs. World Bank `WLD` Aggregate (2025):** Summing the 217 individual economies in the Gold layer yields `8,192,078,152`, whereas the World Bank's published global aggregate (`WLD`) reports `8,215,424,893` — a difference of approximately `23.35 million` (`~0.28%`).
-* Aggregates are excluded via an inner join between `silver.worldbank_population` and `silver.worldbank_countries` on ISO codes. Further audit is tracked to confirm whether this gap stems exclusively from World Bank aggregate methodology (such as Taiwan's inclusion in `WLD` without an individual API record) or any individual record excluded during key matching.
+* ### Population Reconciliation
+* **Gold Aggregation vs. World Bank `WLD` Aggregate (2025):** The 2025 World Bank global population aggregate (`WLD`) reports `8,215,424,893` people, while the sum of the 217 individual economies included in the Gold layer is `8,192,078,152`.
+* **Root Cause (Source Coverage):** The difference of approximately `23.35 million` corresponds to Taiwan's reported population in 2025. Per the World Bank's WDI methodology, Taiwan is included in global/regional aggregates, but its individual economy series is not exposed via the World Bank API.
+* **Pipeline Integrity:** This variance reflects an upstream source coverage limitation rather than data loss during ETL transformations. The Gold layer preserves the 217 individually available economies without manually injecting external population figures.
+* **Audit References:**
+  * [World Bank Data Help Desk — Where are your data on Taiwan?](https://datahelpdesk.worldbank.org/knowledgebase/articles/114933-where-are-your-data-on-taiwan)
+  * [World Bank DECIS — Population Note](https://wb-decis.github.io/population-note/)
 
 ---
 
