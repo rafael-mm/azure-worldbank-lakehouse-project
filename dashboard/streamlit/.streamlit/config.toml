@@ -1,0 +1,14 @@
+[theme]
+base = "dark"
+primaryColor = "#0284C7"
+backgroundColor = "#0D1117"
+secondaryBackgroundColor = "#161B22"
+textColor = "#F1F5F9"
+font = "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif"
+headingFont = "'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+borderColor = "#30363D"
+dataframeBorderColor = "#30363D"
+dataframeHeaderBackgroundColor = "#21262D"
+dataframeHeaderTextColor = "#F1F5F9"
+showWidgetBorder = true

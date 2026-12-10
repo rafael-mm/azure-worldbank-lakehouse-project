@@ -17,3 +17,4 @@ env/
 !adf/**/*.json
 !dashboard/powerbi/*.json
 data/
+.agents/
