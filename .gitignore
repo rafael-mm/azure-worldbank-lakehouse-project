@@ -16,5 +16,8 @@ env/
 *.pbix.tmps
 !adf/**/*.json
 !dashboard/powerbi/*.json
-data/
+data/*
+!data/gold/
+data/gold/*
+!data/gold/population_analytics.parquet
 .agents/
