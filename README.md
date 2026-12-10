@@ -53,7 +53,22 @@ Fidelity storage for raw JSON payloads collected directly from the REST API, app
 The Gold layer Parquet output (`population_analytics.parquet`) powers a 4-page interactive Power BI report (`16:9`, `1600 × 900`, custom dark theme `Theme.json`), complemented by auxiliary custom tooltip pages (economy details and data source attribution).
 
 #### Report Pages
-1. **Global Population Analytics:** Executive overview featuring *Total Population*, *Global Population Growth Rate*, *Economies Analyzed*, *Largest Region Share*, *Top 10 Economies by Population*, a dynamic *Population Distribution* breakdown (*Field Parameter* switching between `Current Income Group` and `Current Region`), and an Azure Maps choropleth distribution.
+1. **Global Population Analytics:** Executive overview featuring *Total Population*, *Global Population Growth Rate*, *Economies Analyzed*, *Largest Region Share*, *Top 10 Economies by Population*, a dynamic *Population Distribution* breakdown (*Field Parameter* switching between `Current Income Group` and `Current Region`), and an Azure Maps distribution.
+2. **Growth Dynamics and Trends:** Tracks *Population Added YoY*, *Global Growth Rate*, *Average Economy YoY Growth*, and *Population CAGR (1960–Selected Year)*, alongside toggleable *Regional Population Trends* (absolute vs. *Population Index `1960 = 100`*), a logarithmic scatter plot (*Population Scale vs. Growth Rate*), and *Population Added YoY by Region*.
+3. **Economy Explorer:** Full-width searchable table with a contextual **View Economy** drillthrough button.
+4. **Economy Profile (Drillthrough):** Dedicated country profile filtered by `country_code`, displaying current metadata, KPIs (*Latest Population*, *YoY Growth*, *Population Change YoY*), full `1960–2025` historical trajectory charts unaffected by the page year slicer, and a *Back* navigation button.
+
+#### Analytical Definitions & Methodology
+* **Global YoY Growth vs. Average Economy YoY Growth:** *Global YoY Growth* measures the percentage change in aggregated world population across the reference year (ignoring region/income filters), whereas *Average Economy YoY Growth* computes the unweighted arithmetic mean across economies, where each economy carries equal weight regardless of population size.
+* **Current Classifications (`Current Region` & `Current Income Group`):** Region and income group metadata originate from the World Bank Country API and reflect **current** classifications applied across the historical series rather than point-in-time historical classifications.
+* **Derived DAX Metrics:** *Population Index (`1960 = 100`)*, *Population Added YoY* (blank in `1960` due to no prior-year baseline), *Growth Rate Change (`pp`)*, and *Population CAGR (`1960–Selected Year`)* are computed dynamically in DAX.
+
+#### Population Reconciliation
+* **Gold Aggregation vs. World Bank `WLD` Aggregate (2025):** Summing the 217 individual economies in the Gold layer yields `8,192,078,152`, whereas the World Bank's global aggregate (`WLD`) reports `8,215,424,893` — a variance of approximately `23.35 million` (`~0.28%`).
+* **Root Cause (Source Coverage):** This difference corresponds to Taiwan's reported population in 2025. Per the World Bank's WDI methodology, Taiwan is included in global/regional aggregates, but its individual economy series is not exposed via the World Bank API. The Gold layer preserves the 217 individually available economies without manually injecting external records.
+* **Audit References:**
+  * [World Bank Data Help Desk — Where are your data on Taiwan?](https://datahelpdesk.worldbank.org/knowledgebase/articles/114933-where-are-your-data-on-taiwan)
+  * [World Bank DECIS — Population Note](https://wb-decis.github.io/population-note/)
 
 ### Streamlit Web Application
 An alternative Python-native interactive dashboard built with **Streamlit** and **Plotly** consuming the exact same Gold Parquet artifact (`population_analytics.parquet`), demonstrating *decoupled storage & compute* across BI tools.
