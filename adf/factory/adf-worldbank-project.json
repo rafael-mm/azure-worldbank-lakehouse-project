@@ -3,13 +3,14 @@
 	"properties": {
 		"trustModeClaimForMi": {
 			"value": "Disabled",
-			"editable": true
+			"editable": true,
+			"isExplicitlySet": false
 		}
 	},
 	"location": "brazilsouth",
 	"identity": {
 		"type": "SystemAssigned",
-		"principalId": "9a6218e1-551b-43c5-8903-41a35bbda88f",
+		"principalId": "4f494068-5b54-4a62-9274-8badcbb96a50",
 		"tenantId": "2b791e46-c994-44a9-aaf9-4fd98b89277c"
 	}
 }
